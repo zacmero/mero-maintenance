@@ -281,3 +281,32 @@ Potential follow-up, separate from emergency repair:
 - [Microsoft — UEFI BCD settings](https://learn.microsoft.com/windows-hardware/manufacture/desktop/bcd-system-store-settings-for-uefi)
 - [Microsoft — mountvol](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/mountvol)
 - [Microsoft — WSL disk mount limitations](https://learn.microsoft.com/windows/wsl/wsl2-mount-disk)
+
+### Follow-up using existing hardware
+
+Windows mapped the Patriot p1 FAT32 ESP by volume identity. Commands used in native PowerShell included:
+
+~~~powershell
+$v=(Get-Partition -DiskNumber 0 -PartitionNumber 1 | Get-Volume).Path
+mountvol S: $v
+mountvol S: /L
+Get-ChildItem S:\EFI -Force -Recurse -Filter *.efi
+mountvol S: /D
+~~~
+
+The returned volume path matched. ArchMerOS/grubx64.efi exists (159744 bytes, 07:28:18 UTC on 2026-12-03), alongside the Microsoft and generic EFI loaders. Firmware enumeration still lists only Windows. Executability and the embedded prefix remain untested. Windows reports C: fully decrypted.
+
+In a second temporary mapping the agent captured `bcdedit /enum firmware /v` in a new timestamped folder on the healthy Samsung M3 NTFS volume and attempted `robocopy S:\EFI "$d\EFI" /E /COPY:DAT /DCOPY:DAT /R:0 /W:0 /NFL /NDL /NJH /NJS`. Robocopy reported error 2 changing attributes for Microsoft/Boot/BCD and BCD.LOG. Backup is partial and unverified. Temporary mapping removed in finally. Stopped before registration or reboot. A firmware one-time boot-from-file, if offered, can test the existing Arch executable without registering it.
+
+### Windows-native one-time boot prepared
+
+The owner confirmed firmware has no boot-from-file choice. Native Windows read disk 0 with GENERIC_READ, offset 1048576, length 104857600, after checking the Patriot identity and partition GUID. The image on Samsung F: in ArchMerOS-recovery-20261203-234304 matched a second source read and Get-FileHash (SHA-256 85469517D4C4BA9118112929E69B5E9FC86CB3D8A2AC2D133EEC10F86061BEC8). The folder also holds the firmware enumeration and original binary BootOrder and Boot0000. Secure Boot reported false. The existing Arch loader passed x64 EFI application header checks, SHA-256 7DEC7833678E883E11B1EDFC9FDBE0949F6F19671F56245215C04AF71EF6294A.
+
+Native enumeration found only Boot0000, permanent order 0000, and no BootNext. Using the native Windows firmware API, the agent composed an active ArchMerOS EFI load option from the verified Patriot GPT partition device path and the existing Arch loader path. The only firmware write calls, using the global EFI variable namespace and attributes 7, were equivalent to:
+
+~~~powershell
+[FW]::Create("Boot0001",$new)
+[FW]::Create("BootNext",[byte[]]@(1,0))
+~~~
+
+Create used SetFirmwareEnvironmentVariableEx after checking variable absence. Readback verified the exact Boot0001 bytes, original Boot0000 and BootOrder, then BootNext=0001 and final BootOrder=0000. No EFI or native root file writes. Native boot and subsequent Windows/WSL validation pending owner restart.
