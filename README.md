@@ -4,6 +4,9 @@ Practical, field-tested system maintenance, disk recovery, and migration notes f
 
 ## Guides & Notes
 
+- **[ArchMerOS Custom Boot Architecture — read first for recovery](guides/archmeros-custom-boot-architecture.md)**
+  Source-grounded contract for the six custom GRUB entries, shared Windows ESP, dracut/NVIDIA/hibernate configuration, real backup filenames and the minimal firmware-first repair. See the [agent handoff](AGENTS.md).
+
 - **[ArchMerOS UEFI Boot Incident & Conservative Recovery Runbook (2026-12-03)](guides/archmeros-uefi-boot-recovery-2026-12-03.md)**
   Active incident: Windows restored in UEFI mode, native Arch boot pending. Includes observed disk layout, custom GRUB history, read-only Windows/live USB inspection, NVRAM-only recovery and gated GRUB repair. Read this before attempting any boot repair.
 
