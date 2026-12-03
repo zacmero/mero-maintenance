@@ -1,5 +1,7 @@
 # Agent handoff — urgent ArchMerOS boot recovery
 
+**READ FIRST:** [Actual ArchMerOS custom boot architecture and fast recovery decision](guides/archmeros-custom-boot-architecture.md), based on the ArchMerOS source scripts and commit history. This is mandatory and refines the generic incident runbook. Do not execute the ArchMerOS deployment scripts, copy the tracked comment-only 40_custom scaffold, or regenerate kernels to repair a missing firmware entry. Existing EFI registration is the first target; preserve the six custom entries, GRUB font/colors, dracut classic image layout and native UUIDs. The old TEAM root and historical UUIDs are obsolete. For NVRAM-only registration, preserve firmware state and back up the ESP; a complete root clone is not a prerequisite when no disk errors or filesystem writes are involved. Wider backup gates still apply before filesystem/EFI changes.
+
 Read [the active incident runbook](guides/archmeros-uefi-boot-recovery-2026-12-03.md) and [original migration guide](guides/ssd-migration-windows-wsl-arch-grub.md) in full before acting. The owner delegates local diagnosis and minimally invasive recovery to the agent; do not ask the owner to manually repeat routine diagnostic commands when you can execute them yourself.
 
 ## Mission
