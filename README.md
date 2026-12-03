@@ -4,6 +4,9 @@ Practical, field-tested system maintenance, disk recovery, and migration notes f
 
 ## Guides & Notes
 
+- **[ArchMerOS UEFI Boot Incident & Conservative Recovery Runbook (2026-12-03)](guides/archmeros-uefi-boot-recovery-2026-12-03.md)**
+  Active incident: Windows restored in UEFI mode, native Arch boot pending. Includes observed disk layout, custom GRUB history, read-only Windows/live USB inspection, NVRAM-only recovery and gated GRUB repair. Read this before attempting any boot repair.
+
 - **[Full Dual-Boot SSD Migration: Windows + WSL2 Shrink, Custom GRUB Arch Linux Clone & Old SSD Wipe](guides/ssd-migration-windows-wsl-arch-grub.md)**
   End-to-end walkthrough of:
   1. Recovering & cryptographically verifying (`rsync --checksum` + `sha256sum`) interrupted NTFS backups
