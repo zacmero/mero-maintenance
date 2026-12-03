@@ -2,6 +2,8 @@
 
 **Status:** OPEN — Windows boots again in UEFI mode; native ArchMerOS boot has not yet been restored. No Linux filesystem repair, EFI replacement or GRUB reinstall was performed during the observed incident.
 
+**Source-specific prerequisite:** Read [ArchMerOS custom boot architecture](archmeros-custom-boot-architecture.md) before using this runbook. It records the actual renderer, six hotkeys, backup locations, dracut and historical migration; its narrower firmware-only gate takes precedence over the broader filesystem repair backup gate. No full-root copy is required before an NVRAM-only BootNext test on a healthy disk, provided the ESP identity, executable and original firmware state are verified and the ESP is backed up. Do not run broad ArchMerOS apply scripts or overwrite 40_custom with its tracked placeholder.
+
 **Priority:** Preserve the existing ArchMerOS installation, custom GRUB configuration, project data, loop-mounted workspace and working Windows/WSL installation. Recover the original boot chain with the smallest necessary change. This is a diagnostic runbook, not an unattended script. Execute one checkpoint at a time and stop if the evidence differs.
 
 ## 1. Original installation (repository evidence)
