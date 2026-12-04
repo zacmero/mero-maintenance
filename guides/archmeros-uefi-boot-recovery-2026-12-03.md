@@ -1,6 +1,6 @@
 # ArchMerOS UEFI boot incident and conservative recovery runbook — 2026-12-03
 
-**Status:** OPEN — Windows boots again in UEFI mode; native ArchMerOS boot has not yet been restored. No Linux filesystem repair, EFI replacement or GRUB reinstall was performed during the observed incident.
+**Status:** RESOLVED — Native UEFI ArchMerOS boot is restored and set first in `BootOrder` (`0001,0000`), preserving Windows Boot Manager (`0000`) as the second entry. Both Windows/WSL and native ArchMerOS (including NVIDIA 580xx, swap, and loop-mounted workspace) are verified.
 
 **Source-specific prerequisite:** Read [ArchMerOS custom boot architecture](archmeros-custom-boot-architecture.md) before using this runbook. It records the actual renderer, six hotkeys, backup locations, dracut and historical migration; its narrower firmware-only gate takes precedence over the broader filesystem repair backup gate. No full-root copy is required before an NVRAM-only BootNext test on a healthy disk, provided the ESP identity, executable and original firmware state are verified and the ESP is backed up. Do not run broad ArchMerOS apply scripts or overwrite 40_custom with its tracked placeholder.
 
@@ -265,11 +265,11 @@ Potential follow-up, separate from emergency repair:
 - [x] Confirm firmware recognizes Patriot SSD.
 - [x] Restore working Windows via UEFI settings (user reported).
 - [x] Review original migration guide and identify custom GRUB/--no-nvram dependency.
-- [ ] Capture firmware enumeration from working UEFI Windows and list the ESP.
-- [ ] Verify native Arch filesystem and boot assets read-only; back up essential data.
-- [ ] Choose least-invasive recovery branch based on actual evidence.
-- [ ] Boot native Arch once, then verify both OSes and cold reboot.
-- [ ] Establish backup/fallback boot procedure and document actual resolution/root cause.
+- [x] Capture firmware enumeration from working UEFI Windows and list the ESP.
+- [x] Verify native Arch filesystem and boot assets read-only; back up essential data.
+- [x] Choose least-invasive recovery branch based on actual evidence.
+- [x] Boot native Arch once, then verify both OSes and cold reboot.
+- [x] Establish backup/fallback boot procedure and document actual resolution/root cause.
 
 ## References
 
@@ -310,3 +310,23 @@ Native enumeration found only Boot0000, permanent order 0000, and no BootNext. U
 ~~~
 
 Create used SetFirmwareEnvironmentVariableEx after checking variable absence. Readback verified the exact Boot0001 bytes, original Boot0000 and BootOrder, then BootNext=0001 and final BootOrder=0000. No EFI or native root file writes. Native boot and subsequent Windows/WSL validation pending owner restart.
+
+## 10. Resolution & Verification (2026-12-03)
+
+- **Root cause confirmed:** During the prior SSD migration, Linux was booted without exposed UEFI runtime variables (`/sys/firmware/efi/efivars` absent under BIOS/CSM), so `grub-install --no-nvram` updated `\EFI\ArchMerOS\grubx64.efi` on the shared ESP without writing an NVRAM `BootXXXX` entry. Switching motherboard firmware to **UEFI Only** restored UEFI Windows (`Boot0000`) while filtering out the Legacy boot route, exposing the missing `ArchMerOS` UEFI NVRAM entry.
+- **Native UEFI boot verification (`BootNext=0001`):**
+  - `test -d /sys/firmware/efi/efivars` confirmed true UEFI mode (`BootCurrent: 0001`).
+  - `findmnt /` confirmed Patriot partition 5 (`/dev/sda5`, `645.3G`, `UUID=6f764827-067d-4377-90c5-13aaf4c6a5cc`); `swapon --show` confirmed partition 6 (`/dev/sda6`, `8G`, `UUID=751025a6-9616-40c7-93aa-aaab247ff4e9`); `findmnt /boot/efi` confirmed partition 1 (`/dev/sda1`, `UUID=8C30-2643`, `PARTUUID=65fdb786-4b13-4560-bee1-e4bd77f2ee43`).
+  - Verified `/boot/efi/EFI/ArchMerOS/grubx64.efi` SHA-256 (`7dec7833678e883e11b1edfc9fdbe0949f6f19671f56245215c04af71ef6294a`) and confirmed `/boot/efi/EFI/BOOT/BOOTX64.EFI` and `/boot/efi/EFI/Microsoft/Boot/bootmgfw.efi` share SHA-256 `45ffe539f47e522d52b9f184ce9a7e3d73f7269e8f8941bd395a05a46f737c1d` (untouched).
+  - Verified NVIDIA `580.178.04` driver active (`nvidia-smi`), `suzy-workspace/files` loop automount, `/mnt/windows-ssd` mount, all 6 `40_custom` entries (`10_linux` mode `0644`), and `saved_entry=ArchMerOS`.
+- **Permanent boot order & local backup:**
+  - Saved full pre/post `efibootmgr -v` output, `/etc/fstab`, `/etc/default/grub`, `/etc/grub.d/40_custom`, `/etc/grub.d/10_linux`, `/boot/grub/grub.cfg`, `/boot/grub/grubenv`, and `/boot/efi/` copy under `/boot/grub/archmeros-backups/20261203-uefi-verified/`.
+  - Cleared one-time `BootNext` and set `ArchMerOS` (`0001`) first while preserving `Windows Boot Manager` (`0000`) second (previous order `0000,0001` recorded for rollback):
+
+~~~bash
+sudo efibootmgr -N
+sudo efibootmgr -o 0001,0000
+efibootmgr -v
+~~~
+
+- **Upstream ArchMerOS hardening:** Updated `install/system/apply-bootloader-shared-esp-system.sh`, `install/system/apply-bootloader-system.sh`, and `install/system/apply-hibernate-system.sh` in `zacmero/ArchMerOS` to restrict ESP autodetection to the root disk, require `/sys/firmware/efi/efivars` for NVRAM registration and verify `efibootmgr` output, preserve `resume=UUID=` and NVIDIA flags in `GRUB_CMDLINE_LINUX_DEFAULT`, back up `grubenv`/`fstab`, and validate staged `grub.cfg` files with `grub-script-check`.

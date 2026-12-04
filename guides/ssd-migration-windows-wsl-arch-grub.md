@@ -197,7 +197,7 @@ Run the same `rsync` command once more right before updating `fstab`/GRUB to cap
 
 1. Replace the old root & swap UUIDs in `/mnt/new_root/etc/fstab` with the new `/dev/sda5` and `/dev/sda6` UUIDs (keeping `/boot/efi` and `/mnt/windows-ssd` unchanged).
 2. Update `resume=UUID=<NEW_SWAP_UUID>` in `/mnt/new_root/etc/default/grub`.
-3. Update `/mnt/new_root/etc/grub.d/40_custom` so all custom menu entries point to `<NEW_ROOT_UUID>` and `<NEW_SWAP_UUID>`.
+3. If using ArchMerOS's custom GRUB contract (`/etc/grub.d/10_linux` disabled at mode `0644` and 6 curated entries in `/etc/grub.d/40_custom` with `dracut` `layout=other`), update `/mnt/new_root/etc/grub.d/40_custom` so all 6 entries point to `<NEW_ROOT_UUID>` and `<NEW_SWAP_UUID>` (or run `apply-bootloader-system.sh` inside the new root chroot — never copy a placeholder `40_custom` or re-enable `10_linux`).
 4. **Two-stage GRUB cutover (safe fallback):**
    - While EFI `grubx64.efi` still reads `/boot/grub/grub.cfg` from the **old** SSD, add the new SSD entries at the top of the **old** SSD's `/etc/grub.d/40_custom`, keep the old SSD entries below them as fallback, regenerate `/boot/grub/grub.cfg`, and set the new SSD entry as default (`grub-set-default`).
    - Also pre-generate `/mnt/new_root/boot/grub/grub.cfg` via `sudo arch-chroot /mnt/new_root grub-mkconfig -o /boot/grub/grub.cfg`.
@@ -230,12 +230,16 @@ sudo rsync -aAXHn --itemize-changes --numeric-ids \
 sudo umount /tmp/old_ws /tmp/old_root
 ```
 
-Once verified, install GRUB from the **new** root so `/boot/efi/EFI/<BootID>/grubx64.efi` reads `/dev/sda5/boot/grub/grub.cfg` directly (use `--no-nvram` if `efivarfs` is not exposed and the UEFI entry already exists):
+Once verified, install GRUB from the **new** root so `/boot/efi/EFI/<BootID>/grubx64.efi` reads `/dev/sda5/boot/grub/grub.cfg` directly.
+
+> **Critical UEFI NVRAM check:** Verify `test -d /sys/firmware/efi/efivars` **before** running `grub-install`. If `efivars` are available, omit `--no-nvram` so `grub-install` registers the `BootXXXX` NVRAM entry, and verify with `efibootmgr -v` that `ArchMerOS` points to the ESP's `PARTUUID` and `\EFI\ArchMerOS\grubx64.efi` (adjusting `BootOrder` while keeping `Windows Boot Manager`). Only pass `--no-nvram` if `efivars` are absent (BIOS/CSM mode), and remember that switching firmware to **UEFI Only** later requires registering the UEFI NVRAM entry explicitly (see [ArchMerOS UEFI boot recovery runbook](archmeros-uefi-boot-recovery-2026-12-03.md)).
 
 ```bash
-sudo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ArchMerOS --no-nvram
+# In true UEFI mode (test -d /sys/firmware/efi/efivars):
+sudo grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=ArchMerOS --recheck
 sudo grub-mkconfig -o /boot/grub/grub.cfg
 sudo grub-set-default "ArchMerOS"
+sudo efibootmgr -v
 ```
 
 Reboot once more to confirm independent booting from the new SSD before touching the old drive.
